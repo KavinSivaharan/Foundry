@@ -1,0 +1,33 @@
+# Dataset downloads and generated reports
+/work/
+/data/
+/datasets/
+/cache/
+/outputs/
+/artifacts/
+*.csv
+*.arff
+*.parquet
+*.zip
+inspection.json
+recheck.json
+
+# Python environments and caches
+.venv*/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+secrets/
+secrets.*
+credentials.*
+*.key
+*.pem

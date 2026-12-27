@@ -1,0 +1,664 @@
+# All names refer to original source columns. Numeric inputs are the complement of categorical inputs.
+schema_version: 1
+reviewed: '2026-12-27'
+purpose: Classification dataset discovery only
+mvp: students
+tabpfn:
+  package: tabpfn==10.5.0
+  local_checkpoint_family: TabPFN-3.5
+  limits:
+    rows: 1000000
+    features: 20000
+    classes: 160
+  recommended_max_columns: 6000
+  default_context_plus_query: 50000
+  scope: Published model dimensions only. No runtime or memory guarantee.
+  references:
+  - https://docs.priorlabs.ai/models
+  - https://docs.priorlabs.ai/capabilities/fine-tuning
+  - https://github.com/PriorLabs/TabPFN/tree/v10.5.0/src/tabpfn/finetuning
+license_url: https://creativecommons.org/licenses/by/4.0/
+attribution: Credit the creators and UCI, link the dataset and license, indicate modifications and preserve
+  notices. See DATASETS.md for citation requests.
+datasets:
+  students:
+    rank: 1
+    role: core
+    name: Predict Students' Dropout and Academic Success
+    uci_id: 697
+    homepage: https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success
+    doi: https://doi.org/10.24432/C5MC89
+    credit: Valentim Realinho, Mónica Vieira Martins, Jorge Machado, Luís Baptista
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/697/data.csv
+      filename: uci-697.csv
+      sha256: a1b1a6531bbb93a5c7fdf0093b47172776652a4ffb12342fb79655c85b74801b
+    domain: Education
+    objective: At enrollment, predict status at the normal end of the course.
+    target: Target
+    categorical:
+    - Marital Status
+    - Application mode
+    - Course
+    - Daytime/evening attendance
+    - Previous qualification
+    - Nacionality
+    - Mother's qualification
+    - Father's qualification
+    - Mother's occupation
+    - Father's occupation
+    - Displaced
+    - Educational special needs
+    - Debtor
+    - Tuition fees up to date
+    - Gender
+    - Scholarship holder
+    - International
+    exclude:
+    - Debtor
+    - Tuition fees up to date
+    - Scholarship holder
+    - Curricular units 1st sem (credited)
+    - Curricular units 1st sem (enrolled)
+    - Curricular units 1st sem (evaluations)
+    - Curricular units 1st sem (approved)
+    - Curricular units 1st sem (grade)
+    - Curricular units 1st sem (without evaluations)
+    - Curricular units 2nd sem (credited)
+    - Curricular units 2nd sem (enrolled)
+    - Curricular units 2nd sem (evaluations)
+    - Curricular units 2nd sem (approved)
+    - Curricular units 2nd sem (grade)
+    - Curricular units 2nd sem (without evaluations)
+    - Unemployment rate
+    - Inflation rate
+    - GDP
+    special_values:
+      Mother's qualification: 34
+      Father's qualification: 34
+      Mother's occupation: 99
+      Father's occupation: 99
+    primary_metric: macro_f1
+    expected_compute: low
+    why: Mixed codes, three outcomes and 794 Enrolled cases support class-specific analysis at modest
+      cost.
+    leakage_risk: Later grades, current payment and scholarship status, and potentially retrospective
+      macroeconomic values. Single institution and sensitive attributes.
+    split_recommendation: Stratify by outcome within this institution. Keep identical inputs together.
+      Audit by course. Cohort and person keys are unavailable.
+    group_key: all_retained_inputs
+    verified:
+      rows: 4424
+      features: 18
+      classes: 3
+      label_counts:
+        Dropout: 1421
+        Enrolled: 794
+        Graduate: 2209
+      imbalance_ratio: 2.7821
+      raw_features: 36
+      raw_numeric: 19
+      raw_categorical: 17
+      numeric: 4
+      categorical: 14
+      target_nulls: 0
+      input_nulls: 0
+      special_counts:
+        Mother's qualification: 130
+        Father's qualification: 112
+        Mother's occupation: 17
+        Father's occupation: 19
+      rows_with_special_values: 148
+      raw_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 4424
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      retained_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 4424
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      class_runs_in_file_order: 2625
+      within_documented_dimensions: true
+  bank:
+    rank: 2
+    role: core
+    name: Bank Marketing
+    uci_id: 222
+    homepage: https://archive.ics.uci.edu/dataset/222/bank+marketing
+    doi: https://doi.org/10.24432/C5K306
+    credit: S. Moro, P. Rita, P. Cortez
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/222/bank+marketing.zip
+      filename: uci-222.zip
+      sha256: e0bf5f5de5b846e2f18e9d90606637267d46dfa260e0f17bb12e605db5efbeb4
+      members:
+        sample:
+        - bank.zip
+        - bank.csv
+      delimiter: ;
+    domain: Bank marketing
+    objective: Before a campaign, predict term-deposit subscription in the official bank.csv sample.
+    target: y
+    positive_label: 'yes'
+    categorical:
+    - job
+    - marital
+    - education
+    - default
+    - housing
+    - loan
+    - contact
+    - month
+    - poutcome
+    exclude:
+    - contact
+    - day
+    - month
+    - duration
+    - campaign
+    special_values:
+      job: unknown
+      education: unknown
+      contact: unknown
+      poutcome: unknown
+      pdays: -1
+    primary_metric: average_precision
+    expected_compute: low
+    why: Rare conversions with historical and client categories. Tests minority ranking with only 11
+      retained inputs.
+    leakage_risk: Current call duration, date, channel and contact count. The full release includes
+      this sample. No stable customer key or calendar year.
+    split_recommendation: Stratify by y and group on all 11 retained inputs. Keep repeated profiles
+      within one partition. No temporal claim.
+    group_key: all_retained_inputs
+    verified:
+      rows: 4521
+      features: 11
+      classes: 2
+      label_counts:
+        'no': 4000
+        'yes': 521
+      imbalance_ratio: 7.6775
+      raw_features: 16
+      raw_numeric: 7
+      raw_categorical: 9
+      numeric: 4
+      categorical: 7
+      target_nulls: 0
+      input_nulls: 0
+      special_counts:
+        job: 38
+        education: 187
+        contact: 1324
+        poutcome: 3705
+        pdays: 3705
+      rows_with_special_values: 3757
+      raw_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 4521
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      retained_duplicates:
+        extra_complete_rows: 20
+        distinct_inputs: 4497
+        extra_input_rows: 24
+        conflicting_groups: 4
+        conflicting_rows: 9
+        largest_group: 3
+      class_runs_in_file_order: 901
+      within_documented_dimensions: true
+  beans:
+    rank: 3
+    role: core
+    name: Dry Bean
+    uci_id: 602
+    homepage: https://archive.ics.uci.edu/dataset/602/dry+bean+dataset
+    doi: https://doi.org/10.24432/C50S4B
+    credit: Murat Köklü, İlker Ali Özkan
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/602/data.csv
+      filename: uci-602.csv
+      sha256: c91a086bb4357e69409d23287ec22be1be9512145cead1d8ca988c918be38fcb
+    domain: Agriculture
+    objective: Classify a dry bean into one of seven registered varieties from its measured shape.
+    target: Class
+    categorical: []
+    exclude: []
+    primary_metric: macro_f1
+    expected_compute: high
+    why: Overlapping shape profiles and a smaller BOMBAY class support class-pair error analysis.
+    leakage_risk: Class-sorted rows, repeated shapes, dependent ratios. No farm, batch or capture IDs.
+    split_recommendation: Shuffle and stratify by variety with exact feature vectors grouped. No batch-generalization
+      claim.
+    group_key: all_retained_inputs
+    verified:
+      rows: 13611
+      features: 16
+      classes: 7
+      label_counts:
+        BARBUNYA: 1322
+        BOMBAY: 522
+        CALI: 1630
+        DERMASON: 3546
+        HOROZ: 1928
+        SEKER: 2027
+        SIRA: 2636
+      imbalance_ratio: 6.7931
+      raw_features: 16
+      raw_numeric: 16
+      raw_categorical: 0
+      numeric: 16
+      categorical: 0
+      target_nulls: 0
+      input_nulls: 0
+      special_counts: {}
+      rows_with_special_values: 0
+      raw_duplicates:
+        extra_complete_rows: 68
+        distinct_inputs: 13543
+        extra_input_rows: 68
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 2
+      retained_duplicates:
+        extra_complete_rows: 68
+        distinct_inputs: 13543
+        extra_input_rows: 68
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 2
+      class_runs_in_file_order: 7
+      within_documented_dimensions: true
+  htru2:
+    rank: 4
+    role: core
+    name: HTRU2
+    uci_id: 372
+    homepage: https://archive.ics.uci.edu/dataset/372/htru2
+    doi: https://doi.org/10.24432/C5DK6R
+    credit: Robert Lyon
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/372/data.csv
+      filename: uci-372.csv
+      sha256: f2ad10d1da05ebd2fa6b4e610e314284e646d56663cc64b889506e3a1c59c814
+    domain: Radio astronomy
+    objective: Distinguish pulsar candidates confirmed by annotators from noise or interference.
+    target: class
+    positive_label: '1'
+    categorical: []
+    exclude: []
+    primary_metric: average_precision
+    expected_compute: medium-high
+    why: A narrow continuous table with 1,639 positive examples makes rare-event ranking inspectable.
+    leakage_risk: Survey-specific signals and possible repeated objects. No pointing, sky-position or
+      source identifiers.
+    split_recommendation: Stratify by class and group on identical signals. Limit interpretation to
+      candidates within this survey.
+    group_key: all_retained_inputs
+    verified:
+      rows: 17898
+      features: 8
+      classes: 2
+      label_counts:
+        '0': 16259
+        '1': 1639
+      imbalance_ratio: 9.9201
+      raw_features: 8
+      raw_numeric: 8
+      raw_categorical: 0
+      numeric: 8
+      categorical: 0
+      target_nulls: 0
+      input_nulls: 0
+      special_counts: {}
+      rows_with_special_values: 0
+      raw_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 17898
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      retained_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 17898
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      class_runs_in_file_order: 2479
+      within_documented_dimensions: true
+  spam:
+    rank: 5
+    role: core
+    name: Spambase
+    uci_id: 94
+    homepage: https://archive.ics.uci.edu/dataset/94/spambase
+    doi: https://doi.org/10.24432/C53G6X
+    credit: Mark Hopkins, Erik Reeber, George Forman, Jaap Suermondt
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/94/data.csv
+      filename: uci-94.csv
+      sha256: d86711ceadadd177f09ca816fffa79d82edf5007b585a836c112462e2c217c0d
+    domain: Email filtering
+    objective: Classify a message as spam from token frequencies and capitalization summaries.
+    target: Class
+    positive_label: '1'
+    categorical: []
+    exclude:
+    - word_freq_george
+    - word_freq_650
+    - word_freq_hp
+    - word_freq_hpl
+    primary_metric: average_precision
+    expected_compute: medium
+    why: Tests whether a targeted strategy generalizes across repeated, sparse email profiles.
+    leakage_risk: Class order, recipient and employer vocabulary, repeated messages and unobserved senders.
+    split_recommendation: Shuffle, stratify by Class and group on retained feature profiles. Check profile-weighted
+      sensitivity.
+    group_key: all_retained_inputs
+    verified:
+      rows: 4601
+      features: 53
+      classes: 2
+      label_counts:
+        '0': 2788
+        '1': 1813
+      imbalance_ratio: 1.5378
+      raw_features: 57
+      raw_numeric: 57
+      raw_categorical: 0
+      numeric: 53
+      categorical: 0
+      target_nulls: 0
+      input_nulls: 0
+      special_counts: {}
+      rows_with_special_values: 0
+      raw_duplicates:
+        extra_complete_rows: 391
+        distinct_inputs: 4207
+        extra_input_rows: 394
+        conflicting_groups: 3
+        conflicting_rows: 6
+        largest_group: 69
+      retained_duplicates:
+        extra_complete_rows: 424
+        distinct_inputs: 4173
+        extra_input_rows: 428
+        conflicting_groups: 4
+        conflicting_rows: 11
+        largest_group: 80
+      class_runs_in_file_order: 2
+      within_documented_dimensions: true
+  digits:
+    rank: 6
+    role: control
+    name: Optical Recognition of Handwritten Digits
+    uci_id: 80
+    homepage: https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits
+    doi: https://doi.org/10.24432/C50P49
+    credit: E. Alpaydin, C. Kaynak
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/80/optical+recognition+of+handwritten+digits.zip
+      filename: uci-80.zip
+      sha256: 0d7b054fea010270e9b3f06411c654c5e59547732ad626381980baffe0a23fb0
+      members:
+        train:
+        - optdigits.tra
+        test:
+        - optdigits.tes
+      columns:
+      - Attribute1
+      - Attribute2
+      - Attribute3
+      - Attribute4
+      - Attribute5
+      - Attribute6
+      - Attribute7
+      - Attribute8
+      - Attribute9
+      - Attribute10
+      - Attribute11
+      - Attribute12
+      - Attribute13
+      - Attribute14
+      - Attribute15
+      - Attribute16
+      - Attribute17
+      - Attribute18
+      - Attribute19
+      - Attribute20
+      - Attribute21
+      - Attribute22
+      - Attribute23
+      - Attribute24
+      - Attribute25
+      - Attribute26
+      - Attribute27
+      - Attribute28
+      - Attribute29
+      - Attribute30
+      - Attribute31
+      - Attribute32
+      - Attribute33
+      - Attribute34
+      - Attribute35
+      - Attribute36
+      - Attribute37
+      - Attribute38
+      - Attribute39
+      - Attribute40
+      - Attribute41
+      - Attribute42
+      - Attribute43
+      - Attribute44
+      - Attribute45
+      - Attribute46
+      - Attribute47
+      - Attribute48
+      - Attribute49
+      - Attribute50
+      - Attribute51
+      - Attribute52
+      - Attribute53
+      - Attribute54
+      - Attribute55
+      - Attribute56
+      - Attribute57
+      - Attribute58
+      - Attribute59
+      - Attribute60
+      - Attribute61
+      - Attribute62
+      - Attribute63
+      - Attribute64
+      - class
+    domain: Document recognition
+    objective: Recognize a handwritten digit from block-level counts.
+    target: class
+    categorical: []
+    exclude:
+    - Attribute1
+    - Attribute40
+    primary_metric: accuracy
+    expected_compute: medium
+    why: Near-uniform classes and an official writer-disjoint test provide a control for loss of existing
+      capability.
+    leakage_risk: Pooling the two files destroys writer independence. Two block counts are constant.
+      Writer IDs absent from the tabular files.
+    split_recommendation: Keep optdigits.tes as the outer test. Stratify development subsets only within
+      optdigits.tra. Never pool for splitting.
+    group_key: published_file_then_retained_inputs
+    verified:
+      rows: 5620
+      features: 62
+      classes: 10
+      label_counts:
+        '0': 554
+        '1': 571
+        '2': 557
+        '3': 572
+        '4': 568
+        '5': 558
+        '6': 558
+        '7': 566
+        '8': 554
+        '9': 562
+      imbalance_ratio: 1.0325
+      raw_features: 64
+      raw_numeric: 64
+      raw_categorical: 0
+      numeric: 62
+      categorical: 0
+      target_nulls: 0
+      input_nulls: 0
+      special_counts: {}
+      rows_with_special_values: 0
+      raw_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 5620
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      retained_duplicates:
+        extra_complete_rows: 0
+        distinct_inputs: 5620
+        extra_input_rows: 0
+        conflicting_groups: 0
+        conflicting_rows: 0
+        largest_group: 1
+      class_runs_in_file_order: 5100
+      within_documented_dimensions: true
+      published_parts:
+        train:
+          '0': 376
+          '1': 389
+          '2': 380
+          '3': 389
+          '4': 387
+          '5': 376
+          '6': 377
+          '7': 387
+          '8': 380
+          '9': 382
+        test:
+          '0': 178
+          '1': 182
+          '2': 177
+          '3': 183
+          '4': 181
+          '5': 182
+          '6': 181
+          '7': 179
+          '8': 174
+          '9': 180
+      cross_part_extra_groups: 0
+  websites:
+    rank: 7
+    role: diagnostic
+    name: Phishing Websites
+    uci_id: 327
+    homepage: https://archive.ics.uci.edu/dataset/327/phishing+websites
+    doi: https://doi.org/10.24432/C51W2X
+    credit: Rami Mohammad, Lee McCluskey
+    license: CC-BY-4.0
+    source:
+      url: https://archive.ics.uci.edu/static/public/327/data.csv
+      filename: uci-327.csv
+      sha256: 35dd9aa6870643c292d68343d926869095292a7406d198305cae7435069b59c2
+    domain: Website screening
+    objective: Distinguish the two archived website classes using categorical site indicators.
+    target: result
+    categorical:
+    - having_ip_address
+    - url_length
+    - shortining_service
+    - having_at_symbol
+    - double_slash_redirecting
+    - prefix_suffix
+    - having_sub_domain
+    - sslfinal_state
+    - domain_registration_length
+    - favicon
+    - port
+    - https_token
+    - request_url
+    - url_of_anchor
+    - links_in_tags
+    - sfh
+    - submitting_to_email
+    - abnormal_url
+    - redirect
+    - on_mouseover
+    - rightclick
+    - popupwindow
+    - iframe
+    - age_of_domain
+    - dnsrecord
+    - web_traffic
+    - page_rank
+    - google_index
+    - links_pointing_to_page
+    - statistical_report
+    exclude:
+    - statistical_report
+    - google_index
+    - page_rank
+    - web_traffic
+    - links_pointing_to_page
+    primary_metric: macro_f1
+    expected_compute: high
+    why: All categorical. Tests robustness to many repeated profiles with conflicting labels.
+    leakage_risk: Potential list or reputation overlap with labeling sources, unknown observation dates
+      and repeated site profiles. Label signs retained as supplied.
+    split_recommendation: Group on the retained 25 codes and stratify by result. Use a separate diagnostic
+      result with equal weight per profile as a sensitivity check.
+    group_key: all_retained_inputs
+    verified:
+      rows: 11055
+      features: 25
+      classes: 2
+      label_counts:
+        '-1': 4898
+        '1': 6157
+      imbalance_ratio: 1.257
+      raw_features: 30
+      raw_numeric: 0
+      raw_categorical: 30
+      numeric: 0
+      categorical: 25
+      target_nulls: 0
+      input_nulls: 0
+      special_counts: {}
+      rows_with_special_values: 0
+      raw_duplicates:
+        extra_complete_rows: 5206
+        distinct_inputs: 5785
+        extra_input_rows: 5270
+        conflicting_groups: 64
+        conflicting_rows: 357
+        largest_group: 25
+      retained_duplicates:
+        extra_complete_rows: 6965
+        distinct_inputs: 3976
+        extra_input_rows: 7079
+        conflicting_groups: 114
+        conflicting_rows: 1203
+        largest_group: 67
+      class_runs_in_file_order: 5373
+      within_documented_dimensions: true
