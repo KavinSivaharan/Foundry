@@ -1,6 +1,6 @@
 # Foundry dataset shortlist
 
-**Steps 1–3 · Discovery, preparation and pretrained baseline**
+**Steps 1–4 · Discovery, preparation, pretrained baseline and failure analysis**
 
 Start with **[UCI 697, student outcomes](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)** at enrollment. Its 4,424 records have three outcomes, 18 usable mixed inputs and no repeated input vectors after exclusions. Even the smallest class has 794 examples. This gives Foundry a concrete question to investigate later. Can targeted selection help distinguish students who remain enrolled from those who drop out, while preserving performance on graduates?
 
@@ -178,6 +178,23 @@ Each run writes to `work/baseline/<key>/smoke/` or `work/baseline/<key>/developm
 
 - `predictions.csv` records the zero-based development row, actual and predicted labels, confidence (the largest class probability) and the probability for every class. Confidence is a model score without a calibration guarantee.
 - `metrics.json` records the setup, accuracy, macro precision, macro recall, macro F1 and per-class precision, recall, F1 and support. Each macro metric averages the corresponding class scores equally. Undefined scores count as zero.
+
+## Automated failure analysis
+
+Run [failure_analysis.py](failure_analysis.py) from the repository root after saving a full development baseline for the selected registry key. It uses the existing pandas and PyYAML dependencies. The unit tests use synthetic data.
+
+```bash
+work/venv/bin/python -m unittest -v test_failure_analysis
+work/venv/bin/python failure_analysis.py students
+```
+
+The script matches each prediction to the prepared development features by zero-based `development_index`. It checks row coverage, actual labels, feature names and class scores before writing `work/baseline/<key>/development/failure_report.json` beside the predictions. It reads only the prepared schema, development files, registry and saved predictions. No model is loaded. The report stays local and is replaced on each run.
+
+The report includes every error in descending confidence order. Its `rules` field records the descriptive cutoffs used in the terminal summary.
+
+- A class is flagged when its F1 falls below the unweighted mean of class F1 scores. A confusion direction (actual → predicted) is frequent if it occurs at least five times and accounts for at least 10% of all errors. A prediction is high confidence at 80% or above.
+- Within each **true class**, compare correct and missed rows. For numerical features the report gives counts, means and quartiles. The mean gap is the missed mean minus the correct mean, divided by the standard deviation across that class. For each categorical value the report gives counts, shares and the missed share minus the correct share. Undefined comparisons are `null`.
+- The summary skips feature comparisons if either group has fewer than 10 rows and omits category values with fewer than 10 combined observations in that class. The JSON retains these entries with `small_comparison` and `small_level` flags. These differences describe associations and can reflect small samples or correlated inputs.
 
 ## Reproduce discovery
 
