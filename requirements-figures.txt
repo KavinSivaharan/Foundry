@@ -1,0 +1,4 @@
+# Regenerate the published figures without installing PyTorch or TabPFN.
+matplotlib==3.11.2
+numpy==2.5.5
+pandas==2.3.3

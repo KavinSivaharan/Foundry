@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 442" width="1120" height="442" role="img" aria-labelledby="title desc">
+  <title id="title">How Foundry separates feedback from evaluation</title>
+  <desc id="desc">Three independent selection strategies each draw 256 rows from the training split. TabPFN takes ten steps and development feedback informs the next round. After five rounds validation selects one checkpoint per strategy. Test data is used only to score frozen winners and the pretrained model.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path fill="#466070" d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <marker id="feedback" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path fill="#007362" d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <style>
+      text { font: 18px "DejaVu Sans", Arial, sans-serif; fill: #405b6c }
+      .header { font-weight: 700; font-size: 22px; fill: #142e3d }
+      .label { font-weight: 700; font-size: 15px; letter-spacing: 1.5px; fill: #007362 }
+      .box { fill: #fff; stroke: #c4d2d9; stroke-width: 1.5 }
+      .edge { fill: none; stroke: #466070; stroke-width: 2.2; marker-end: url(#arrow) }
+    </style>
+  </defs>
+  <rect width="1120" height="442" rx="14" fill="#f5f8fa"/>
+  <text x="28" y="35" class="label">REPEAT FOR FIVE ROUNDS</text>
+  <path d="M935 94 V57 H185 V94" fill="none" stroke="#007362" stroke-width="2.2" marker-end="url(#feedback)"/>
+  <rect x="332" y="39" width="455" height="36" fill="#f5f8fa"/>
+  <text x="560" y="63" text-anchor="middle" style="fill:#006855">Development feedback to the rule and Qwen</text>
+  <rect class="box" x="28" y="96" width="314" height="153" rx="9"/>
+  <text class="label" x="48" y="125">TRAINING · 60%</text>
+  <text class="header" x="48" y="159">Select 256 rows</text>
+  <text x="48" y="190">Random, rule-based or</text>
+  <text x="48" y="216">Qwen3 1.7B selection</text>
+  <path class="edge" d="M342 173 H398"/>
+  <rect class="box" x="403" y="96" width="314" height="153" rx="9"/>
+  <text class="label" x="423" y="125">TABPFN V2</text>
+  <text class="header" x="423" y="159">Update the weights</text>
+  <text x="423" y="190">10 AdamW steps per round</text>
+  <text x="423" y="216">Carry weights forward</text>
+  <path class="edge" d="M717 173 H773"/>
+  <rect class="box" x="778" y="96" width="314" height="153" rx="9"/>
+  <text class="label" x="798" y="125">DEVELOPMENT · 15%</text>
+  <text class="header" x="798" y="159">Analyze errors</text>
+  <text x="798" y="190">Class F1, confusions and</text>
+  <text x="798" y="216">changes over time</text>
+  <path class="edge" d="M560 249 V301"/>
+  <text x="28" y="316" class="label">AFTER ROUND FIVE</text>
+  <text x="28" y="352">Five checkpoints per</text>
+  <text x="28" y="378">strategy, dataset and seed</text>
+  <rect class="box" x="403" y="306" width="314" height="110" rx="9"/>
+  <text class="label" x="423" y="335">VALIDATION · 15%</text>
+  <text class="header" x="423" y="366">Freeze one checkpoint</text>
+  <text x="423" y="395">Highest validation macro F1</text>
+  <path class="edge" d="M717 361 H773"/>
+  <rect x="778" y="306" width="314" height="110" fill="#e1f2ec" stroke="#78b2a2" stroke-width="1.5" rx="9"/>
+  <text class="label" x="798" y="335">TEST · 10%</text>
+  <text class="header" x="798" y="366">Evaluate once</text>
+  <text x="798" y="395">Compare with the baseline</text>
+</svg>

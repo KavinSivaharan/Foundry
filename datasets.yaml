@@ -5,6 +5,7 @@ purpose: Classification dataset discovery and preparation
 mvp: students
 tabpfn:
   package: tabpfn==10.5.0
+  # Historical discovery bounds only. The benchmark uses TabPFN v2 (baseline.py).
   local_checkpoint_family: TabPFN-3.5
   limits:
     rows: 1000000
@@ -19,7 +20,7 @@ tabpfn:
   - https://github.com/PriorLabs/TabPFN/tree/v10.5.0/src/tabpfn/finetuning
 license_url: https://creativecommons.org/licenses/by/4.0/
 attribution: Credit the creators and UCI, link the dataset and license, indicate modifications and preserve
-  notices. See DATASETS.md for citation requests.
+  notices. See docs/DATASETS.md for citation requests.
 datasets:
   students:
     rank: 1
