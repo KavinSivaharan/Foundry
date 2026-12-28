@@ -17,6 +17,12 @@ SEED = 42
 MODEL = "qwen3:1.7b"
 OPTIONS = {"temperature": 0, "seed": SEED, "num_ctx": 3072, "num_predict": 768}
 INSTRUCTIONS = """Plan a training subset using the development failure summary.
+Your primary objective is to maximize macro F1 across all classes while minimizing
+performance regressions. Each class has equal weight, regardless of its frequency.
+Compare class F1 and recall before deciding. Consider the lowest F1 class first,
+even when a different class has the most frequent confusion. Protect stronger
+classes with enough representative examples. Explain the tradeoff briefly.
+Do not promise improvements or infer confidence from confusion counts.
 Choose one factual priority from the reported priority options.
 Give a one-sentence rationale for how to address it. A small comparison limits only
 feature analysis. Choose distinct actions from the menu, including one for your
@@ -172,7 +178,7 @@ def agent_selection(report, menu, size, execute):
         except ValueError as exc:
             rejected.append({"plan": plan, "error": str(exc)})
             continue
-        decisions = dict(model=MODEL, options=OPTIONS, think=False, keep_alive=0,
+        decisions = dict(model=MODEL, instructions=INSTRUCTIONS, options=OPTIONS, think=False, keep_alive=0,
                          evidence=summary, rejected_plans=rejected, priority=plan["priority"],
                          rationale=plan["rationale"], calls=calls)
         return selected, decisions
