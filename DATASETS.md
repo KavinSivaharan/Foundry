@@ -1,6 +1,6 @@
 # Foundry dataset shortlist
 
-**Steps 1–5 · Discovery, preparation, pretrained baseline, failure analysis and training data selection**
+**Steps 1–6 · Discovery, preparation, pretrained baseline, failure analysis, selection and controlled fine-tuning**
 
 Start with **[UCI 697, student outcomes](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)** at enrollment. Its 4,424 records have three outcomes, 18 usable mixed inputs and no repeated input vectors after exclusions. Even the smallest class has 794 examples. This gives Foundry a concrete question to investigate later. Can targeted selection help distinguish students who remain enrolled from those who drop out, while preserving performance on graduates?
 
@@ -228,6 +228,26 @@ Qwen receives aggregate class and confusion statistics, supported feature contra
 Under `work/curated/<key>/`, each of `random/`, `rule_based/` and `agent_driven/` contains aligned `X.csv`, `y.csv` and `provenance.csv` files. Provenance identifies the training position and action for every row. The agent folder also contains `agent_decisions.json` with the evidence, model settings, rejected plans, chosen priority, explanation, weights and quotas.
 
 `comparison.json` records class counts, pairwise overlap and elapsed seconds. Timings cover planning, selection and row checks, including model loading and generation for the agent. They exclude shared input checks, model download and file writes. Rerunning replaces these local results. Equal row counts control sample size, while selection costs vary. Step 5 alone cannot establish a performance gain.
+
+## Controlled TabPFN v2 fine-tuning
+
+[finetune.py](finetune.py) uses the Python environment from Step 3, the local SHA-256-verified v2 classifier checkpoint, and the three 256-row subsets from Step 5. The updated Qwen prompt aims to maximize macro F1 across all classes while limiting regressions. Rerun selection with the updated prompt before the experiment if the existing subsets came from the previous version. No Ollama process is needed during training.
+
+```bash
+work/venv/bin/python -m unittest -v test_finetune
+work/venv/bin/python finetune.py students --smoke
+work/venv/bin/python finetune.py students
+```
+
+The smoke run uses 64 stratified rows from the random subset, takes one optimizer step and reloads the checkpoint without opening validation. It saves separately under `work/finetuning/<key>/smoke/`. A full run uses the original pretrained checkpoint for each strategy. The script checks all training positions, features and labels against the prepared training split. Subsets must contain all classes. Each fit and evaluation runs sequentially in a fresh process. The default device is Apple MPS. Use `--device cpu` or `--device cuda` on other hardware.
+
+**Training protocol.** The [Prior Labs fine-tuning classifier](https://docs.priorlabs.ai/capabilities/fine-tuning) uses gradient descent on the v2 transformer. Each epoch uses one estimator and all 256 selected rows, repartitioned into 192 labeled context rows and 64 query rows for cross-entropy loss. Each run uses seed 42, ten AdamW updates, learning rate 0.00001, weight decay 0.01, gradient clipping at 1.0 and activation checkpointing. There is no internal validation split, early stopping, learning-rate schedule or checkpoint selection. A skipped update, non-finite loss, missing gradient or unchanged weights prevents a successful comparison.
+
+**Evaluation protocol.** After all three fits finish, reload each checkpoint and the original baseline using the same four-estimator classifier. All four receive the same labeled context in the same order. Use the full prepared training split up to 3,000 rows, then a common seed-42 stratified sample for larger datasets. Evaluate once on the full validation split. The runner checks parameter, context and validation fingerprints. Macro precision and macro F1 give each class equal weight. The test split remains untouched.
+
+Under `work/finetuning/<key>/full/`, each strategy folder contains `tabpfn-v2.ckpt` and `training.json` with training indices, losses, parameter changes, elapsed fit time and memory. Training time covers the trainer's fit through device synchronization. Peak RSS is the worker process's resident high-water mark through fit. The MPS figure is the largest driver allocation observed at optimizer step boundaries. These measures overlap on unified memory hardware. Each model folder, including `baseline/`, contains `validation.json` and `validation_predictions.csv`. The combined `comparison.json` summarizes the run. Rerunning replaces local outputs.
+
+**Student Dropout pilot.** Qwen and the rule selected the same 256 training positions in the same order. Their independent runs produced identical final weights and validation predictions. This single-seed comparison has two distinct curated subsets and cannot distinguish agent selection from the rule on this dataset.
 
 ## Reproduce discovery
 
