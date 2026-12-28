@@ -106,7 +106,7 @@ class IterationTests(unittest.TestCase):
             folder.mkdir(parents=True)
             return [{"action": "random_sample", "count": BUDGET}]
 
-        def measure(key, device, folder, stage, initial=BASE):
+        def measure(key, device, folder, stage, initial=BASE, seed=42):
             if stage == "training":
                 self.assertFalse(validations)
                 number = len(fits) // 3 + 1

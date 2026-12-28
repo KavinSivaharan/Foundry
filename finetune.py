@@ -36,7 +36,10 @@ SETTINGS = dict(
 
 
 def save_json(path, data):
-    path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    # A completed JSON file doubles as a resume marker.
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
 
 
 def read_xy(folder, target):
@@ -80,7 +83,7 @@ def memory_mib():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**20 if sys.platform == "darwin" else 1024)
 
 
-def train_one(x, y, categories, device, folder, smoke, *, initial_checkpoint=BASE):
+def train_one(x, y, categories, device, folder, smoke, *, initial_checkpoint=BASE, seed=SEED):
     import torch
     from tabpfn.constants import ModelVersion
     from tabpfn.finetuning import FinetunedTabPFNClassifier, NullLogger
@@ -96,7 +99,7 @@ def train_one(x, y, categories, device, folder, smoke, *, initial_checkpoint=BAS
             if device == "mps":
                 self.mps_mib.append(torch.mps.driver_allocated_memory() / 2**20)
 
-    options = SETTINGS.copy()
+    options = dict(SETTINGS, random_state=seed)
     if smoke:
         options.update(epochs=1, n_finetune_ctx_plus_query_samples=len(x))
     log = TrainingLog()
@@ -180,14 +183,17 @@ def validate(prepared, train, labels, categories, checkpoint, device, folder, *,
                 **{f"{split}_rows": len(x), f"{split}_sha256": digest(x, y)})
 
 
-def worker(key, stage, strategy, root, device, *, source=None, initial_checkpoint=BASE):
+def worker(key, stage, strategy, root, device, *, source=None, initial_checkpoint=BASE, seed=SEED):
     """Run one fit or evaluation with the same seed and prepared training context."""
     import torch
 
     torch.set_num_threads(4)
-    random.seed(SEED)
-    np.random.seed(SEED)
-    torch.manual_seed(SEED)
+    # Only the training RNGs vary. All evaluation seeds and context sampling stay fixed.
+    if stage in ("development", "validation"):
+        seed = SEED
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
     fetch(CHECKPOINT, BASE.parent, offline=True)
     prepared = Path("work/prepared") / key
     meta = json.loads((prepared / "metadata.json").read_text())
@@ -210,20 +216,21 @@ def worker(key, stage, strategy, root, device, *, source=None, initial_checkpoin
             x, _, y, _ = train_test_split(x, y, train_size=64, stratify=y, random_state=SEED)
             ids = [ids[i] for i in x.index]
         result = train_one(x, y, categories, device, folder, stage == "smoke",
-                           initial_checkpoint=initial_checkpoint)
+                           initial_checkpoint=initial_checkpoint, seed=seed)
         result["curated_indices"] = ids
     save_json(folder / f"{stage}.json", result)
     print(f"{strategy} {stage} | {result['seconds']:.2f} s | {result['peak_rss_mib']:.0f} MiB peak RSS",
           flush=True)
 
 
-def check_training(training, previous=None):
+def check_training(training, previous=None, *, seed=SEED):
     if previous is None and len({r["initial_weights_sha256"] for r in training.values()}) != 1:
         raise RuntimeError("Initial weights differ")
     for strategy, result in training.items():
         if previous is not None and result["initial_weights_sha256"] != previous[strategy]["weights_sha256"]:
             raise RuntimeError(f"Wrong starting checkpoint for {strategy}")
-        if (result["settings"] != SETTINGS or result["steps"] != SETTINGS["epochs"]
+        if (result["settings"] != dict(SETTINGS, random_state=seed)
+                or result["steps"] != SETTINGS["epochs"]
                 or result["rows"] != BUDGET or len(set(result["curated_indices"])) != BUDGET):
             raise RuntimeError("Mismatched training budgets")
         if result["weights_sha256"] == result["initial_weights_sha256"]:

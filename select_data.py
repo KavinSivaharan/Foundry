@@ -191,7 +191,17 @@ def agent_selection(report, menu, size, execute, *, history=None):
     if history is not None:
         summary["development_history"] = history
     rejected = []
-    for _ in range(3):
+    for attempt in range(5 if history is not None else 3):
+        if attempt == 3:
+            # Retain Qwen's chosen priority, but constrain its next proposal to
+            # broad tools for that class when narrower proposals keep failing.
+            priority = rejected[-1]["plan"]["priority"]
+            label = summary["priority_options"][priority]
+            menu = {a: spec for a, spec in menu.items() if a == "random_sample" or
+                    (spec.get("label") == label and spec["tool"] in ("class_balance", "nearest_neighbour"))}
+            summary = dict(summary, priority_options={priority: label}, menu={a: "" for a in menu},
+                           revision="Choose one targeted action for this priority and random_sample. "
+                                    "Use enough random rows to cover every class at least twice.")
         plan = ask_ollama(summary, size, rejected[-1] if rejected else None)
         try:
             calls = allocate(plan, menu, summary["priority_options"], size)

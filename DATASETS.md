@@ -285,6 +285,53 @@ The rule reserved 128 rows for Enrolled every round. Qwen targeted Dropout in fo
 
 The best rule-based and random checkpoints each classified 405 of 664 validation students correctly, including 6 of 119 Enrolled students. Different false positive counts account for the small macro F1 gap. This single run does not establish a reliable advantage for either strategy.
 
+## Multi-dataset benchmark
+
+[benchmark.py](benchmark.py) runs the Step 7 loop for Student Dropout, Bank Marketing, Dry Bean and HTRU2. It uses the existing prepared files, local TabPFN v2 checkpoint and local Qwen3 1.7B through Ollama. Start Ollama as in Step 5. Use the Step 6 Python environment.
+
+```bash
+work/venv/bin/python -m unittest -v test_benchmark test_iterate test_finetune test_select_data
+work/venv/bin/python benchmark.py
+```
+
+The default device is MPS. Run one instance at a time. Rerun the same command after an interruption. The benchmark checks input and configuration fingerprints, skips finished dataset and seed pairs and continues an incomplete experiment from saved selections, training checkpoints and evaluations. A JSON marker is committed by an atomic rename after each stage. Keep the output tree together. If a protocol changes or an artifact is damaged, move the affected dataset directory aside before restarting it.
+
+- Keep the prepared splits fixed. Compute one pretrained development and validation baseline per dataset. Every score uses four estimators, inference seed 42 and the same training context as Step 6. The two larger datasets use the fixed 3,000-row stratified context. The selection tools can use their entire training pools.
+- For each of seeds 42, 123 and 456, start three independent weight sequences from the same checkpoint. Use the seed for Python, NumPy, PyTorch and TabPFN training. Sampling uses the seed plus the zero-based round index. Keep the Qwen decoding settings fixed. Qwen sees its own development history within one seed. No validation results enter its prompt.
+- Require at least two selected positions per class. A singleton prevents a stratified context/query split and can cause TabPFN to skip updates. For all strategies, retry an ineligible draw with the same tool quotas and deterministic retry seeds, up to 32 total draws. The decision records the retry seed when used. A skipped optimizer update still fails the fit.
+- If the iterative agent proposes three infeasible plans, ask Qwen for up to two new proposals using its last priority, class balancing, nearest neighbours where available, and random sampling. Save rejected proposals alongside each successful plan. Stop if no valid allocation is found.
+- Use five rounds, 256 training rows per round, ten AdamW steps per round and a fresh optimizer each round. Rotate execution order across seeds to share the first fit's startup cost. Only one strategy runs at a time. After each seed's five selections are final, score its 15 checkpoints on validation. The test split stays closed.
+- Pick the highest validation macro F1 within each dataset, seed and strategy. Break exact ties by earliest round. Report the mean and sample standard deviation across the three selected checkpoints. Accuracy and class recalls come from those same checkpoints. Gain is the absolute difference from the pretrained validation macro F1. The overall score weights all four datasets equally.
+- Sum training time across all five rounds per seed, including rounds after the chosen checkpoint. Count selection time separately. Record the maximum process RSS observed through training and the largest MPS driver allocation sampled at update boundaries. The three fits share a worker within a round, so RSS includes earlier activity in that worker. These memory readings overlap. Equal training budgets do not imply equal elapsed time.
+
+Under `work/benchmark/<key>/`, `protocol.json` records the configuration and input hashes. The `baseline/` directory is shared across seeds. Each `seed_<seed>/` has the Step 7 directory structure, with selections, Qwen reasoning, weight checkpoints, predictions, resource readings and `comparison.json`. The combined `work/benchmark/summary.json` contains the per-seed winners, agent history, aggregate metrics and class recall statistics. Git ignores these files. Allow roughly 5 GiB for all 180 checkpoints plus local predictions and reports.
+
+### Results on the M2 MacBook Air
+
+Validation macro F1 is shown as mean ± sample standard deviation. The baseline uses fixed inference, so its score is shared across seeds.
+
+| Dataset | Pretrained | Random | Rule-based | Qwen3 1.7B |
+|---|---:|---:|---:|---:|
+| Student Dropout | 0.45251 | 0.46010 ± 0.00092 | 0.46101 ± 0.00217 | 0.45388 ± 0.00658 |
+| Bank Marketing | 0.58850 | 0.59017 ± 0.00000 | 0.59494 ± 0.00558 | 0.58629 ± 0.00533 |
+| Dry Bean | 0.94398 | 0.94324 ± 0.00054 | 0.94210 ± 0.00032 | 0.94193 ± 0.00081 |
+| HTRU2 | 0.94405 | 0.94509 ± 0.00116 | 0.94523 ± 0.00104 | 0.94467 ± 0.00072 |
+| Equal-weight mean | 0.73226 | 0.73465 | 0.73582 | 0.73170 |
+
+The rule led on Student Dropout, Bank Marketing and HTRU2. On Dry Bean the pretrained model led, followed by random selection. The rule’s 0.00117 lead over random in the four-dataset average is small. Choosing checkpoints on the reporting split makes these validation results optimistic. Three seeds on fixed splits cannot establish a general advantage.
+
+Means below weight the 12 dataset and seed pairs equally. Times cover all five accepted rounds. Memory columns show the largest observed values across those runs.
+
+| Strategy | F1 change | Accuracy | Fit (s) | Selection (s) | Peak RSS (MiB) | MPS driver (MiB) |
+|---|---:|---:|---:|---:|---:|---:|
+| Random | +0.00239 | 85.54% | 21.60 | 0.005 | 803 | 1321 |
+| Rule-based | +0.00356 | 85.51% | 23.18 | 0.011 | 781 | 1319 |
+| Qwen | -0.00056 | 85.56% | 21.38 | 59.671 | 803 | 1321 |
+
+Qwen targeted Dropout in 12 of 15 Student Dropout decisions and Enrolled in three. On Bank Marketing it repeated the same allocation in all 15 decisions. It targeted SIRA ten times and BARBUNYA five times on Dry Bean. On HTRU2 it always targeted class 1, using three different allocations.
+
+**Recovery during this run.** On Dry Bean seed 123, a singleton class caused four skipped updates in round four. That partial fit was discarded. The coverage check above was added and verified against earlier selections. Two agent draws required retries, in rounds four and five. In round five the agent also had to revise an infeasible feature quota using the narrower menu. Timings exclude the discarded fit and the abandoned planning attempt. The final 180 checkpoints each have exactly ten updates.
+
 ## Reproduce discovery
 
 Use Python 3.12. Run the following from a fresh copy of this folder. The commands write downloads and reports under `work/`, which Git ignores.
