@@ -1,7 +1,7 @@
 # All names refer to original source columns. Numeric inputs are the complement of categorical inputs.
 schema_version: 1
 reviewed: '2026-12-27'
-purpose: Classification dataset discovery only
+purpose: Classification dataset discovery and preparation
 mvp: students
 tabpfn:
   package: tabpfn==10.5.0

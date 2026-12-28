@@ -1,14 +1,14 @@
 # Foundry dataset shortlist
 
-**Step 1 · Discovery and verification · 27 December 2026**
+**Steps 1–2 · Discovery, verification and preparation · 27 December 2026**
 
 Start with **[UCI 697, student outcomes](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)** at enrollment. Its 4,424 records have three outcomes, 18 usable mixed inputs and no repeated input vectors after exclusions. Even the smallest class has 794 examples. This gives Foundry a concrete question to investigate later. Can targeted selection help distinguish students who remain enrolled from those who drop out, while preserving performance on graduates?
 
-All seven sources were downloaded without keys. The audit covered **61,730 labeled rows**. No training, model loading, prediction, split creation, agent development or benchmark run took place. The rankings reflect data quality, likely scope for informative errors, domain coverage and compute needs. They do not estimate accuracy or gains.
+All seven sources were downloaded without keys. The audit covered **61,730 labeled rows**. All seven datasets have been [prepared locally](#prepare-datasets). No model was loaded, trained or evaluated. The rankings reflect data quality, likely scope for informative errors, domain coverage and compute needs. They do not estimate accuracy or gains.
 
 ## Ranked comparison
 
-Raw and retained counts exclude the target. **N + C** counts numerical and categorical inputs in the proposed view. The imbalance ratio divides the largest class by the smallest. AP means average precision for the specified positive class.
+Raw and retained counts exclude the target. **N + C** counts numerical and categorical inputs in the prepared view. The imbalance ratio divides the largest class by the smallest. AP means average precision for the specified positive class.
 
 | Rank | Task and source | Rows | Raw → retained | N + C | Classes | Ratio | Primary metric | Relative compute |
 |---|---|---:|---:|---:|---:|---:|---|---|
@@ -45,7 +45,7 @@ The generated report at `work/inspection.json` contains class percentages, disti
 
 ## Dataset notes and citations
 
-All seven UCI records list **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. Each entry links the relevant UCI record, dataset DOI and download. Research use is free. When sharing or adapting data, preserve attribution and notices, link the source and license, describe changes, and impose no additional restrictions. The downloadable package contains aggregate findings and code only. Treat sensitive attributes as research data and avoid attempts to identify individuals.
+All seven UCI records list **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**. Each entry links the relevant UCI record, dataset DOI and download. Research use is free. When sharing or adapting data, preserve attribution and notices, link the source and license, describe changes, and impose no additional restrictions. The repository contains aggregate findings and code only. Treat sensitive attributes as research data and avoid attempts to identify individuals.
 
 ### 1. Predict Students' Dropout and Academic Success
 
@@ -65,7 +65,7 @@ All seven UCI records list **[CC BY 4.0](https://creativecommons.org/licenses/by
 
 **Inputs and risks.** Start with seven numerical and nine categorical columns. Remove `duration` because it becomes known after the call. Remove `contact`, `day`, `month` and `campaign` to avoid using the current campaign's realized contact details. Keep the previous campaign outcome. Literal `unknown` occurs in job 38, education 187, contact 1,324 and poutcome 3,705 times. The last coincides exactly with `pdays = -1`, a no-previous-contact code. Preserve these meanings.
 
-**Split and value.** Stratify by subscription, grouping on all 11 retained inputs. Repeated profiles include four conflicting groups. No client ID or complete timestamp is available, so separate customers or future campaigns cannot be guaranteed. This small mixed table tests minority ranking cheaply. A nominal 20% test partition would have only about 104 positives, so small changes need uncertainty estimates.
+**Split and value.** Stratify by subscription, grouping on all 11 retained inputs. Repeated profiles include four conflicting groups. No client ID or complete timestamp is available, so separate customers or future campaigns cannot be guaranteed. This small mixed table tests minority ranking cheaply. The 10% test partition has only 52 positives, so small changes need uncertainty estimates.
 
 ### 3. Dry Bean
 
@@ -123,13 +123,39 @@ All seven UCI records list **[CC BY 4.0](https://creativecommons.org/licenses/by
 | Hardware | The [guide](https://docs.priorlabs.ai/capabilities/fine-tuning) strongly recommends a GPU. The [official example](https://github.com/PriorLabs/TabPFN/blob/v10.5.0/examples/finetune_classifier.py) recommends 80 GB CUDA VRAM for its 100k-example workload. It establishes no minimum for these smaller tables. Compute ratings in this report use relative row count, width and class count at comparable settings. They are unmeasured. The 8 GB M2 Mac ran discovery successfully. Full fine-tuning on it remains unverified. |
 | Access | The dataset URLs require no keys. Local model weights have a separate sign-in and license acceptance process. The [weight license](https://huggingface.co/Prior-Labs/tabpfn_3_5/blob/main/LICENSE) covers non-commercial, non-production use and fine-tuned derivatives. Check eligibility, output-use restrictions and redistribution terms before any future work. The license restricts using outputs to train a competing model. No model account, acceptance or weights were needed here. |
 
-## Proposed split discipline for review
+## Prepare datasets
 
-For tasks without a published test, reserve approximately 20% for a locked outer test. Within the remaining 80%, separate the examples available for training, the feedback used to find errors, and independent validation for selection. A possible starting allocation is 60/10/10/20 of all rows. Preserve label proportions as closely as groups allow. For digits, retain its official test and make the other partitions inside its training file.
+From the repository root, use Python 3.12 and the existing dependencies. Run the first two commands only when setting up the environment.
 
-Group using identical **retained features without the target**, before any data-dependent transforms. After partitioning, verify every class is represented and no group crosses a boundary. Report residual entity or time risks when identifiers are missing. Only the feedback partition should inform targeting. Keep the final test out of all curation, stopping and model selection. Do not alter the test class balance.
+```bash
+python3.12 -m venv work/venv
+work/venv/bin/python -m pip install -r requirements.txt
+work/venv/bin/python prepare_datasets.py students
+work/venv/bin/python prepare_datasets.py
+work/venv/bin/python -m unittest -v test_prepare_datasets
+```
 
-For a later budget-matched comparison, keep the starting checkpoint, partitions, context lengths, preprocessing and evaluation opportunities common across methods. Record the cost of failure discovery, curation, validation and any agent calls alongside actual optimizer updates. Count rejected or skipped work. Comparing only epoch counts can hide extra computation. Preserve an untouched reference to detect a strategy that merely loses less accuracy. These are recommendations for review. No partitions or experiments were created.
+[prepare_datasets.py](prepare_datasets.py) accepts one or more registry keys and defaults to all seven. It reuses the inspection script's checksum-verified downloads in `work/cache/`. Add `--offline` to require cached files. The integration test uses that cache and downloads any missing sources.
+
+The script removes the target and excluded columns before identifying identical inputs. Each group stays together, including rows with conflicting labels. Seed 42 shuffles groups of equal size. Larger groups go first. For each group the script favors the split furthest below its expected counts for the labels in that group. It rounds split sizes by largest remainder, shuffles the assigned rows and checks complete coverage, class presence and input isolation. Grouping cannot prove that different profiles belong to different individuals.
+
+| Registry key | Train (60%) | Development (15%) | Validation (15%) | Test (10%) |
+|---|---:|---:|---:|---:|
+| students | 2,654 | 664 | 664 | 442 |
+| bank | 2,713 | 678 | 678 | 452 |
+| beans | 8,166 | 2,042 | 2,042 | 1,361 |
+| htru2 | 10,739 | 2,685 | 2,684 | 1,790 |
+| spam | 2,761 | 690 | 690 | 460 |
+| digits (official test) | 2,549 | 637 | 637 | 1,797 |
+| websites | 6,633 | 1,658 | 1,658 | 1,106 |
+
+**Optical Digits is the exception.** All 1,797 rows in `optdigits.tes` stay in their original order as a writer-independent test set (31.98% of all rows). Only the 3,823 rows in `optdigits.tra` are stratified in the relative proportions 60:15:15.
+
+Each dataset has a Git-ignored directory at `work/prepared/<key>/`. Each of `train/`, `development/`, `validation/` and `test/` contains an `X.csv` of retained inputs and a matching single-column `y.csv` of original labels in the same row order. The dataset's `metadata.json` lists numerical and categorical names, the target, source digest, seed, row counts and label distributions. Numeric category codes keep their original values. No scaling, imputation or encoding is applied.
+
+Use training rows for fitting, development rows for failure analysis and validation rows for independent selection. Reserve test rows for the final comparison. The [integration tests](test_prepare_datasets.py) reload every saved split to check input and label alignment, exclusions, class proportions, repeated profiles and the published test boundary.
+
+For a later budget-matched comparison, keep the starting checkpoint, partitions, context lengths, preprocessing and evaluation opportunities common across methods. Record the cost of failure discovery, curation, validation and any agent calls alongside actual optimizer updates. Count rejected or skipped work. Comparing only epoch counts can hide extra computation. Preserve an untouched reference to detect a strategy that merely loses less accuracy.
 
 ## Reproduce discovery
 
@@ -144,6 +170,6 @@ work/venv/bin/python inspect_datasets.py --offline --cache work/cache --output w
 
 Append one or more keys such as `students bank` to inspect a subset. The script reads the registry beside it unless given `--registry`. Each `source` is an HTTPS GET with a SHA-256 digest. ZIP members are read in memory. A changed download, incomplete target or changed expected measurement fails the run without replacing the report. A cache miss with `--offline` also fails. For a fresh download, specify an empty cache directory.
 
-The registry's `categorical` list applies to the original predictors. Remove `exclude` to obtain the proposed view. Other predictors count as numerical. `special_values` describes coded unknowns or structural categories, with no automatic imputation. Each `verified` block records source and retained dimensions, missingness, duplicate statistics and an envelope check. Label keys are strings, preserving case and signs.
+The registry's `categorical` list applies to the original predictors. Remove `exclude` to obtain the prepared view. Other predictors count as numerical. `special_values` describes coded unknowns or structural categories, with no automatic imputation. Each `verified` block records source and retained dimensions, missingness, duplicate statistics and an envelope check. Label keys are strings, preserving case and signs.
 
 **Cross-checks.** The digits archive concatenated in train/test order exactly matched the UCI CSV. Spambase, HTRU2 and the website CSV also matched the corresponding source-file values. The student and bean exports showed minor numeric precision differences across formats. The pinned CSV is authoritative for these counts. Original student semester grades, where the differences occurred, are excluded from the enrollment view. The maximum absolute numerical discrepancies were below 0.000000005 for Students and 0.00000005 for Dry Bean. Both sets of labels matched exactly. An independent check with Python’s CSV reader reproduced every label count and both duplicate tables across all seven sources. A cached offline rerun produced a byte-identical JSON report. No row-level data is redistributed.
