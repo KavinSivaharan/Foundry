@@ -1,10 +1,10 @@
 # Foundry dataset shortlist
 
-**Steps 1–2 · Discovery, verification and preparation · 27 December 2026**
+**Steps 1–3 · Discovery, preparation and pretrained baseline**
 
 Start with **[UCI 697, student outcomes](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)** at enrollment. Its 4,424 records have three outcomes, 18 usable mixed inputs and no repeated input vectors after exclusions. Even the smallest class has 794 examples. This gives Foundry a concrete question to investigate later. Can targeted selection help distinguish students who remain enrolled from those who drop out, while preserving performance on graduates?
 
-All seven sources were downloaded without keys. The audit covered **61,730 labeled rows**. All seven datasets have been [prepared locally](#prepare-datasets). No model was loaded, trained or evaluated. The rankings reflect data quality, likely scope for informative errors, domain coverage and compute needs. They do not estimate accuracy or gains.
+All seven sources were downloaded without keys. The audit covered **61,730 labeled rows**. All seven datasets have been [prepared locally](#prepare-datasets). The first [pretrained baseline](#pretrained-baseline) run used Student Dropout. The rankings reflect data quality, likely scope for informative errors, domain coverage and compute needs. They do not estimate accuracy or gains.
 
 ## Ranked comparison
 
@@ -109,7 +109,7 @@ All seven UCI records list **[CC BY 4.0](https://creativecommons.org/licenses/by
 
 **Split and value.** Group on the 25 retained codes and stratify by label. The 3,976 distinct profiles include 114 groups with conflicting labels. Keep the conflicts and report an equal-profile sensitivity check. Domain and time separation cannot be verified. This is a high-cost diagnostic for repeated categorical patterns. A change in the mix of common profiles could otherwise masquerade as improvement.
 
-## TabPFN compatibility
+## TabPFN 3.5 compatibility review
 
 **Scope.** The review targets the downloadable **TabPFN-3.5** checkpoint in [Python package 10.5.0](https://pypi.org/project/tabpfn/10.5.0/). I inspected the published package source and matching GitHub release. [Prior Labs lists TabPFN-4 as its hosted default](https://docs.priorlabs.ai/models) and 3.5 for local weights. The latter is relevant to an experiment that updates weights.
 
@@ -156,6 +156,28 @@ Each dataset has a Git-ignored directory at `work/prepared/<key>/`. Each of `tra
 Use training rows for fitting, development rows for failure analysis and validation rows for independent selection. Reserve test rows for the final comparison. The [integration tests](test_prepare_datasets.py) reload every saved split to check input and label alignment, exclusions, class proportions, repeated profiles and the published test boundary.
 
 For a later budget-matched comparison, keep the starting checkpoint, partitions, context lengths, preprocessing and evaluation opportunities common across methods. Record the cost of failure discovery, curation, validation and any agent calls alongside actual optimizer updates. Count rejected or skipped work. Comparing only epoch counts can hide extra computation. Preserve an untouched reference to detect a strategy that merely loses less accuracy.
+
+## Pretrained baseline
+
+**Built with PriorLabs-TabPFN.** For local inference on an 8 GB M2, [baseline.py](baseline.py) uses the compact [TabPFN v2 base classifier](https://huggingface.co/Prior-Labs/TabPFN-v2-clf) under the [Prior Labs License](https://huggingface.co/Prior-Labs/TabPFN-v2-clf/blob/main/LICENSE.txt). The separate 3.5 review above concerns future work. Compare any later adaptation against a baseline from the same starting checkpoint.
+
+With the Step 2 files already present, run from the repository root. Use the Python 3.12 environment created above.
+
+```bash
+work/venv/bin/python -m pip install -r requirements-baseline.txt
+work/venv/bin/python -m unittest -v test_baseline
+work/venv/bin/python baseline.py students --smoke
+work/venv/bin/python baseline.py students
+```
+
+Replace `students` with a prepared registry key. The first run fetches the pinned 29 MB checkpoint into `work/models/` and checks its SHA-256. The smoke run uses a stratified sample of up to 256 training rows and the first 32 development rows. The full run uses every training row as labeled context. TabPFN's `fit` sets up preprocessing and context without updating weights. The script uses seed 42, four estimators, one preprocessing worker and memory-saving inference. Automatic device selection prefers CUDA, then Apple MPS, then CPU. Override with `--device` if needed.
+
+The script reads categorical positions from the prepared schema. It computes class probabilities before reading development labels. Validation and test files stay closed. Only Student Dropout has been run. HTRU2 exceeds the [v2 training size recommendation](https://docs.priorlabs.ai/models) of 10,000 rows. For such inputs the script warns and requests full context, which can require more memory than this Mac has.
+
+Each run writes to `work/baseline/<key>/smoke/` or `work/baseline/<key>/development/` under Git's existing ignore rule. Rerunning the same mode replaces its local results.
+
+- `predictions.csv` records the zero-based development row, actual and predicted labels, confidence (the largest class probability) and the probability for every class. Confidence is a model score without a calibration guarantee.
+- `metrics.json` records the setup, accuracy, macro precision, macro recall, macro F1 and per-class precision, recall, F1 and support. Each macro metric averages the corresponding class scores equally. Undefined scores count as zero.
 
 ## Reproduce discovery
 
