@@ -151,11 +151,16 @@ def train_one(x, y, categories, device, folder, smoke, *, initial_checkpoint=BAS
 
 
 def validate(prepared, train, labels, categories, checkpoint, device, folder, *, split="validation"):
-    from tabpfn import TabPFNClassifier
-
     if split not in ("development", "validation"):
         raise ValueError("Unsupported evaluation split")
     x, y = read_xy(prepared / split, labels.name)
+    return score_frozen(train, labels, categories, checkpoint, device, folder, x, y, split)
+
+
+def score_frozen(train, labels, categories, checkpoint, device, folder, x, y, split):
+    """Run the same frozen-weight inference protocol on an explicitly supplied table."""
+    from tabpfn import TabPFNClassifier
+
     if not x.columns.equals(train.columns) or set(y) != set(labels):
         raise ValueError(f"{split} schema or classes differ from training")
     if set(train.itertuples(index=False, name=None)).intersection(x.itertuples(index=False, name=None)):

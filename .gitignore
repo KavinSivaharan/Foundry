@@ -31,3 +31,17 @@ secrets.*
 credentials.*
 *.key
 *.pem
+
+# Local model weights and machine-specific files
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.gguf
+*.onnx
+.DS_Store
+
+# Only these aggregate and per-run tables are public
+!/results/test.csv
+!/results/summary.csv
+!/results/rounds.csv
