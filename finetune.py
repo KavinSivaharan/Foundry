@@ -80,7 +80,7 @@ def memory_mib():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (2**20 if sys.platform == "darwin" else 1024)
 
 
-def train_one(x, y, categories, device, folder, smoke):
+def train_one(x, y, categories, device, folder, smoke, *, initial_checkpoint=BASE):
     import torch
     from tabpfn.constants import ModelVersion
     from tabpfn.finetuning import FinetunedTabPFNClassifier, NullLogger
@@ -102,7 +102,7 @@ def train_one(x, y, categories, device, folder, smoke):
     log = TrainingLog()
     trainer = FinetunedTabPFNClassifier(
         **options, device=device, model_version=ModelVersion.V2, experiment_logger=log,
-        extra_classifier_kwargs=dict(model_path=BASE, categorical_features_indices=categories,
+        extra_classifier_kwargs=dict(model_path=initial_checkpoint, categorical_features_indices=categories,
                                      memory_saving_mode=False, n_preprocessing_jobs=1),
     )
     start = time.perf_counter()
@@ -117,7 +117,7 @@ def train_one(x, y, categories, device, folder, smoke):
         raise RuntimeError("An optimizer step was skipped or returned a non-finite loss")
 
     # V2 translates legacy names at load time. Compare parameters in the same representation.
-    original = load_model(path=BASE, estimator_type="classifier")[0]
+    original = load_model(path=initial_checkpoint, estimator_type="classifier")[0]
     model = trainer.finetuned_estimator_.model_
     initial = dict(original.named_parameters())
     changed = 0
@@ -147,14 +147,16 @@ def train_one(x, y, categories, device, folder, smoke):
                 initial_weights_sha256=weights_digest(original), weights_sha256=weights_digest(restored))
 
 
-def validate(prepared, train, labels, categories, checkpoint, device, folder):
+def validate(prepared, train, labels, categories, checkpoint, device, folder, *, split="validation"):
     from tabpfn import TabPFNClassifier
 
-    x, y = read_xy(prepared / "validation", labels.name)
+    if split not in ("development", "validation"):
+        raise ValueError("Unsupported evaluation split")
+    x, y = read_xy(prepared / split, labels.name)
     if not x.columns.equals(train.columns) or set(y) != set(labels):
-        raise ValueError("Validation schema or classes differ from training")
+        raise ValueError(f"{split} schema or classes differ from training")
     if set(train.itertuples(index=False, name=None)).intersection(x.itertuples(index=False, name=None)):
-        raise ValueError("Validation overlaps training")
+        raise ValueError(f"{split} overlaps training")
     if len(train) > CONTEXT_LIMIT:
         train, _, labels, _ = train_test_split(
             train, labels, train_size=CONTEXT_LIMIT, stratify=labels, random_state=SEED
@@ -169,17 +171,17 @@ def validate(prepared, train, labels, categories, checkpoint, device, folder):
     probabilities = classifier.predict_proba(x)
     seconds = time.perf_counter() - start
     records, metrics = evaluate(y, classifier.classes_, probabilities)
-    records.rename(columns={"development_index": "validation_index"}).to_csv(
-        folder / "validation_predictions.csv", index=False
+    records.rename(columns={"development_index": f"{split}_index"}).to_csv(
+        folder / f"{split}_predictions.csv", index=False
     )
     return dict(**metrics, seconds=seconds, peak_rss_mib=memory_mib(),
                 weights_sha256=weights_digest(classifier.model_),
                 context_rows=len(train), context_sha256=digest(train, labels),
-                validation_rows=len(x), validation_sha256=digest(x, y))
+                **{f"{split}_rows": len(x), f"{split}_sha256": digest(x, y)})
 
 
-def worker(key, stage, strategy, root, device):
-    """One fresh process per fit or evaluation isolates memory and model caches."""
+def worker(key, stage, strategy, root, device, *, source=None, initial_checkpoint=BASE):
+    """Run one fit or evaluation with the same seed and prepared training context."""
     import torch
 
     torch.set_num_threads(4)
@@ -196,27 +198,31 @@ def worker(key, stage, strategy, root, device):
     categories = [train.columns.get_loc(c) for c in meta["categorical"]]
     folder = root / strategy
     folder.mkdir(parents=True, exist_ok=True)
-    if stage == "validation":
+    if stage in ("development", "validation"):
         path = BASE if strategy == "baseline" else folder / "tabpfn-v2.ckpt"
-        result = validate(prepared, train, labels, categories, path, device, folder)
-        if result["validation_rows"] != meta["splits"]["validation"]["rows"]:
-            raise ValueError("Incomplete validation data")
+        result = validate(prepared, train, labels, categories, path, device, folder, split=stage)
+        if result[f"{stage}_rows"] != meta["splits"][stage]["rows"]:
+            raise ValueError(f"Incomplete {stage} data")
     else:
-        x, y, ids = curated(Path("work/curated") / key / strategy, train, labels)
+        source = source or Path("work/curated") / key / strategy
+        x, y, ids = curated(source, train, labels)
         if stage == "smoke":
             x, _, y, _ = train_test_split(x, y, train_size=64, stratify=y, random_state=SEED)
             ids = [ids[i] for i in x.index]
-        result = train_one(x, y, categories, device, folder, stage == "smoke")
+        result = train_one(x, y, categories, device, folder, stage == "smoke",
+                           initial_checkpoint=initial_checkpoint)
         result["curated_indices"] = ids
     save_json(folder / f"{stage}.json", result)
     print(f"{strategy} {stage} | {result['seconds']:.2f} s | {result['peak_rss_mib']:.0f} MiB peak RSS",
           flush=True)
 
 
-def check_training(training):
-    if len({r["initial_weights_sha256"] for r in training.values()}) != 1:
+def check_training(training, previous=None):
+    if previous is None and len({r["initial_weights_sha256"] for r in training.values()}) != 1:
         raise RuntimeError("Initial weights differ")
-    for result in training.values():
+    for strategy, result in training.items():
+        if previous is not None and result["initial_weights_sha256"] != previous[strategy]["weights_sha256"]:
+            raise RuntimeError(f"Wrong starting checkpoint for {strategy}")
         if (result["settings"] != SETTINGS or result["steps"] != SETTINGS["epochs"]
                 or result["rows"] != BUDGET or len(set(result["curated_indices"])) != BUDGET):
             raise RuntimeError("Mismatched training budgets")

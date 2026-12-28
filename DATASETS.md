@@ -249,6 +249,42 @@ Under `work/finetuning/<key>/full/`, each strategy folder contains `tabpfn-v2.ck
 
 **Student Dropout pilot.** Qwen and the rule selected the same 256 training positions in the same order. Their independent runs produced identical final weights and validation predictions. This single-seed comparison has two distinct curated subsets and cannot distinguish agent selection from the rule on this dataset.
 
+## Five rounds of autonomous fine-tuning
+
+[iterate.py](iterate.py) starts from the original local TabPFN v2 checkpoint and the prepared training and development data. Start local Ollama with Qwen3 1.7B installed as in Step 5. Use the Step 6 environment. No new dependencies or API keys are required.
+
+```bash
+work/venv/bin/python -m unittest -v test_iterate test_finetune test_select_data
+work/venv/bin/python iterate.py students
+```
+
+Replace `students` with a prepared registry key. MPS is the default. The runner uses a single worker for one round at a time and releases it before the next Qwen request. Each round follows the same protocol.
+
+1. Generate a new selection for each strategy using the same sampling seed for all strategies in a round. The seeds advance from 42 to 46. Each selection contains 256 distinct training positions. Rows can recur across rounds or strategies. Random sampling ignores the scores. The rule updates its below-average class list from its own latest development report.
+2. Qwen receives its own development failure summary and a history of tool allocations, macro F1 and class F1 starting with the pretrained baseline. The context limit is 3,072 tokens for up to four classes and 6,144 for larger class menus. The prompt flags classes below macro F1 for two consecutive measurements and F1 decreases since the last measurement. Qwen chooses the priority, tools and weights. Python verifies the actions, quotas, class coverage and training provenance. Treat the free-text rationale as a model output that can contain errors.
+3. Train sequentially with the Step 6 settings. All three start from the same pretrained weights in round one. Later rounds load the last checkpoint from the same strategy. AdamW starts fresh every round. Each strategy gets ten gradient updates per round and 50 in total, with training seed 42. Planning time varies by strategy.
+4. Evaluate every new checkpoint on the full development split using the same labeled training context. Regenerate the failure report from these predictions for the next selection. Check the weight fingerprints, training budgets, context and evaluation rows.
+
+After all five rounds finish, evaluate the baseline and 15 frozen checkpoints on validation. Choose the highest validation macro F1 per strategy, breaking exact ties in favor of the earlier round. Qwen never receives validation scores. The test split stays closed. A best-of-five validation score is a checkpoint selection result and can overestimate performance on new data.
+
+The Git-ignored directory `work/iterative/<key>/` contains the baseline, `development_history.json` and the final `comparison.json` with scores and best checkpoint paths. Each `round_<number>/<strategy>/` holds the selected data and provenance, `decisions.json`, `training.json`, `tabpfn-v2.ckpt`, development and validation predictions and metrics, and the development failure report. Rerunning replaces the local results for that dataset.
+
+### Student Dropout results
+
+The original checkpoint scored 0.48624 on development and 0.45251 on validation. Each cell below shows development and validation macro F1, in that order. Bold marks the best validation score per strategy.
+
+| Round | Random | Rule-based | Qwen3 1.7B |
+|---|---|---|---|
+| 1 | 0.48667 / 0.45453 | 0.47158 / 0.44718 | 0.48174 / **0.45112** |
+| 2 | 0.49095 / **0.45973** | 0.49156 / 0.45383 | 0.46886 / 0.44605 |
+| 3 | 0.48166 / 0.45907 | 0.48538 / 0.45735 | 0.47970 / 0.44871 |
+| 4 | 0.48298 / 0.45930 | 0.49090 / **0.46063** | 0.48197 / 0.44854 |
+| 5 | 0.48053 / 0.45818 | 0.47992 / 0.45805 | 0.47896 / 0.44882 |
+
+The rule reserved 128 rows for Enrolled every round. Qwen targeted Dropout in four rounds. After Enrolled development F1 fell to 0.09302, Qwen targeted that class in round three, selecting 191 Enrolled rows in total. It returned to Dropout in rounds four and five. Its explanations in rounds one and four incorrectly attributed the lowest F1 to Dropout. Enrolled had the lowest F1 at every decision point.
+
+The best rule-based and random checkpoints each classified 405 of 664 validation students correctly, including 6 of 119 Enrolled students. Different false positive counts account for the small macro F1 gap. This single run does not establish a reliable advantage for either strategy.
+
 ## Reproduce discovery
 
 Use Python 3.12. Run the following from a fresh copy of this folder. The commands write downloads and reports under `work/`, which Git ignores.
