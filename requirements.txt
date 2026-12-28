@@ -1,4 +1,5 @@
-# Dataset inspection and preparation. Tested with Python 3.12.
+# Dataset inspection, preparation, analysis and selection. Tested with Python 3.12.
+numpy==2.5.5
 pandas==2.3.3
 PyYAML==6.0.3
 requests==2.34.2

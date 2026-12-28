@@ -1,6 +1,6 @@
 # Foundry dataset shortlist
 
-**Steps 1–4 · Discovery, preparation, pretrained baseline and failure analysis**
+**Steps 1–5 · Discovery, preparation, pretrained baseline, failure analysis and training data selection**
 
 Start with **[UCI 697, student outcomes](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success)** at enrollment. Its 4,424 records have three outcomes, 18 usable mixed inputs and no repeated input vectors after exclusions. Even the smallest class has 794 examples. This gives Foundry a concrete question to investigate later. Can targeted selection help distinguish students who remain enrolled from those who drop out, while preserving performance on graduates?
 
@@ -195,6 +195,39 @@ The report includes every error in descending confidence order. Its `rules` fiel
 - A class is flagged when its F1 falls below the unweighted mean of class F1 scores. A confusion direction (actual → predicted) is frequent if it occurs at least five times and accounts for at least 10% of all errors. A prediction is high confidence at 80% or above.
 - Within each **true class**, compare correct and missed rows. For numerical features the report gives counts, means and quartiles. The mean gap is the missed mean minus the correct mean, divided by the standard deviation across that class. For each categorical value the report gives counts, shares and the missed share minus the correct share. Undefined comparisons are `null`.
 - The summary skips feature comparisons if either group has fewer than 10 rows and omits category values with fewer than 10 combined observations in that class. The JSON retains these entries with `small_comparison` and `small_level` flags. These differences describe associations and can reflect small samples or correlated inputs.
+
+## Compare training data selection strategies
+
+[select_data.py](select_data.py) builds three equal-size subsets from the same training pool. Supply any registry key with a complete development failure report. The script checks the report against saved predictions and development features. Development examples can guide a search, but the output always comes from zero-based training positions. No TabPFN inference or weight updates occur.
+
+Use the Step 2 Python environment with `requirements.txt` installed. Start [Ollama](https://ollama.com/) locally. For a local-only server, run `OLLAMA_NO_CLOUD=1 ollama serve` in a separate terminal. Pull [Qwen3 1.7B](https://ollama.com/library/qwen3:1.7b) once. Selection then runs on the Mac without internet access or an API key. The unit tests use synthetic fixtures and a simulated Ollama response.
+
+```bash
+ollama pull qwen3:1.7b
+work/venv/bin/python -m unittest -v test_select_data
+work/venv/bin/python select_data.py students --size 256
+```
+
+The default budget is 256 training rows per strategy. Each starts with seed 42, samples without replacement, then shuffles the result. Different strategies can select the same row.
+
+| Strategy | Allocation |
+|---|---|
+| Random | Draw uniformly from the full training pool. |
+| Rule-based | Reserve half, rounded down, for classes with F1 below macro F1. Divide that quota equally, breaking ties in report order and capping each share at its available count. Draw the rest uniformly from unused rows. Without a weak class, sample everything randomly. |
+| Agent-driven | Qwen chooses a verified failure pattern, gives a rationale and assigns relative weights to distinct tool calls. Convert the weights to whole rows by largest remainder, with ties in call order. |
+
+Qwen receives aggregate class and confusion statistics, supported feature contrasts and an action menu through the loopback-only [Ollama chat endpoint](https://docs.ollama.com/api/chat). Thinking is disabled, context is limited to 3,072 tokens and `keep_alive` is zero to unload after each response. Python checks the [structured JSON](https://docs.ollama.com/capabilities/structured-outputs), priority, weights, targeted action, available rows and final size. An infeasible plan gets up to two revisions. A failed run stops before replacing any subsets. Treat the model's written explanation as a hypothesis. Its factual claims may need checking against the report.
+
+[The four tools](selection_tools.py) operate on unused training rows in the requested order.
+
+- **Nearest neighbour** ranks rows of the requested class by distance to the closest missed development example of that true class. Every categorical mismatch contributes one. Each numerical difference is divided by the training range and capped at one. Constant numerical features are skipped. Training order breaks ties after rounding distances to 12 decimal places.
+- **Class balancing** draws uniformly from the specified class.
+- **Feature filtering** draws from a class under a specified condition. For sufficiently large comparisons, offer the largest absolute standardized mean gap with differing medians and the largest positive categorical share gap among supported levels. Numeric cutoffs use the missed median on the side of the shift.
+- **Random sampling** draws uniformly across all remaining classes.
+
+Under `work/curated/<key>/`, each of `random/`, `rule_based/` and `agent_driven/` contains aligned `X.csv`, `y.csv` and `provenance.csv` files. Provenance identifies the training position and action for every row. The agent folder also contains `agent_decisions.json` with the evidence, model settings, rejected plans, chosen priority, explanation, weights and quotas.
+
+`comparison.json` records class counts, pairwise overlap and elapsed seconds. Timings cover planning, selection and row checks, including model loading and generation for the agent. They exclude shared input checks, model download and file writes. Rerunning replaces these local results. Equal row counts control sample size, while selection costs vary. Step 5 alone cannot establish a performance gain.
 
 ## Reproduce discovery
 
